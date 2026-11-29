@@ -24,7 +24,7 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
       await AuthService().login(email.text, password.text);
       // AdminGate otomatis membuka dashboard ketika autentikasi berhasil.
     } catch (e) {
-      if (mounted) showSnack(context, 'Login gagal: $e');
+      if (mounted) showSnack(context, authErrorMessage(e));
     } finally {
       if (mounted) setState(() => loading = false);
     }
@@ -46,10 +46,13 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
         const Align(alignment: Alignment.centerLeft, child: Text('Kelola data ruangan dan peminjaman.', style: TextStyle(fontSize: 12, color: Palette.softInk))),
         const SizedBox(height: 14),
         TextFormField(controller: email, keyboardType: TextInputType.emailAddress,
+          textInputAction: TextInputAction.next,
           decoration: const InputDecoration(prefixIcon: Icon(Icons.mail_outline), labelText: 'Email Admin'),
-          validator: (v) => (v ?? '').contains('@') ? null : 'Email tidak valid'),
+          validator: (v) => (v ?? '').trim().contains('@') ? null : 'Email tidak valid'),
         const SizedBox(height: 12),
         TextFormField(controller: password, obscureText: hide,
+          textInputAction: TextInputAction.done,
+          onFieldSubmitted: (_) => login(),
           decoration: InputDecoration(prefixIcon: const Icon(Icons.lock_outline), labelText: 'Password',
             suffixIcon: IconButton(onPressed: () => setState(() => hide = !hide),
               icon: Icon(hide ? Icons.visibility_off : Icons.visibility))),
