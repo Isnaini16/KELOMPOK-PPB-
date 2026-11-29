@@ -40,7 +40,34 @@ class BookingService {
     });
     return ref.id;
   }
-  
+
+  // Mencari pengajuan berdasarkan kode (ID dokumen). Null jika tidak ada.
+  Future<Booking?> findById(String code) async {
+    final id = code.trim();
+    if (id.isEmpty || id.contains('/')) return null;
+    final snap = await _db.collection('bookings').doc(id)
+      .get(const GetOptions(source: Source.server));
+    return snap.exists ? Booking.fromDoc(snap) : null;
+  }
+
+  // Pembatalan oleh pemohon. Memakai transaksi supaya tidak bentrok dengan
+  // admin yang memproses pengajuan yang sama pada saat bersamaan.
+  Future<void> cancel(String bookingId) async {
+    final ref = _db.collection('bookings').doc(bookingId);
+    await _db.runTransaction((tx) async {
+      final snap = await tx.get(ref);
+      if (!snap.exists) throw Exception('Pengajuan tidak ditemukan.');
+      final status = snap.data()?['status'];
+      if (status == 'cancelled') throw Exception('Pengajuan sudah dibatalkan.');
+      if (status != 'pending') {
+        throw Exception('Hanya pengajuan berstatus Menunggu yang dapat dibatalkan.');
+      }
+      tx.update(ref, {
+        'status': 'cancelled',
+        'cancelled_at': FieldValue.serverTimestamp(),
+      });
+    });
+  }
 
   // Persetujuan memakai revisi ruangan + transaksi agar dua admin yang
   // memproses pada saat bersamaan tidak sama-sama menyetujui slot serupa.
@@ -81,6 +108,7 @@ class BookingService {
           'schedule_id': booking.id, 'room_id': booking.roomId,
           'start_at': latest.startAt, 'end_at': latest.endAt,
           'schedule_type': 'booking', 'status': 'occupied',
+          'nama_pemohon': latest.applicantName, 'instansi': latest.institution,
           'created_at': FieldValue.serverTimestamp(),
         });
       }
