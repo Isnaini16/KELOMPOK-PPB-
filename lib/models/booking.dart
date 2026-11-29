@@ -14,6 +14,7 @@ class Booking {
   final String status;
   final String adminNote;
   final Timestamp? createdAt;
+  final Timestamp? cancelledAt;
 
   const Booking({
     required this.id,
@@ -29,6 +30,7 @@ class Booking {
     required this.status,
     required this.adminNote,
     this.createdAt,
+    this.cancelledAt,
   });
 
   factory Booking.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
@@ -47,12 +49,17 @@ class Booking {
       status: d['status']?.toString() ?? 'pending',
       adminNote: d['admin_note']?.toString() ?? '',
       createdAt: d['created_at'] as Timestamp?,
+      cancelledAt: d['cancelled_at'] as Timestamp?,
     );
   }
+
+  // Hanya pengajuan berstatus Menunggu yang boleh dibatalkan pemohon.
+  bool get canCancel => status == 'pending';
 
   static String statusLabel(String value) => switch (value) {
     'approved' => 'Disetujui',
     'rejected' => 'Ditolak',
+    'cancelled' => 'Dibatalkan',
     _ => 'Menunggu',
   };
 }
