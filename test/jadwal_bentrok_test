@@ -1,0 +1,103 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:peminjaman_ruang_jptk/core/time_utils.dart';
+import 'package:peminjaman_ruang_jptk/models/booking.dart';
+import 'package:peminjaman_ruang_jptk/models/schedule.dart';
+
+// Uji logika jadwal (tanpa Firebase): benturan waktu, jam berurutan,
+// dan tanggal berbeda. Jalankan dengan:
+//   flutter test test/jadwal_bentrok_test.dart
+void main() {
+  final day = DateTime(2026, 12, 1);
+  final nextDay = DateTime(2026, 12, 2);
+
+  bool slotsOverlap(TimeSlot a, DateTime dayA, TimeSlot b, DateTime dayB) =>
+      overlaps(a.startUtc(dayA), a.endUtc(dayA), b.startUtc(dayB), b.endUtc(dayB));
+
+  group('Benturan waktu', () {
+    test('jam berurutan (07-09 lalu 09-11) tidak bentrok', () {
+      expect(slotsOverlap(const TimeSlot(7, 9), day, const TimeSlot(9, 11), day), isFalse);
+    });
+
+    test('slot yang sama persis bentrok', () {
+      expect(slotsOverlap(const TimeSlot(9, 11), day, const TimeSlot(9, 11), day), isTrue);
+    });
+
+    test('tumpang tindih sebagian (09-11 dan 10-12) bentrok', () {
+      expect(slotsOverlap(const TimeSlot(9, 11), day, const TimeSlot(10, 12), day), isTrue);
+    });
+
+    test('satu waktu berada di dalam waktu lain (07-13 dan 09-11) bentrok', () {
+      expect(slotsOverlap(const TimeSlot(7, 13), day, const TimeSlot(9, 11), day), isTrue);
+    });
+
+    test('jam sama pada tanggal berbeda tidak bentrok', () {
+      expect(slotsOverlap(const TimeSlot(9, 11), day, const TimeSlot(9, 11), nextDay), isFalse);
+    });
+
+    test('semua slot bawaan berurutan dan tidak saling tumpang tindih', () {
+      for (var i = 0; i < bookingSlots.length - 1; i++) {
+        expect(bookingSlots[i].endHour <= bookingSlots[i + 1].startHour, isTrue);
+        expect(slotsOverlap(bookingSlots[i], day, bookingSlots[i + 1], day), isFalse);
+      }
+    });
+  });
+
+  group('Konversi WIB ke UTC', () {
+    test('07.00 WIB sama dengan 00.00 UTC pada hari yang sama', () {
+      expect(const TimeSlot(7, 9).startUtc(day), DateTime.utc(2026, 12, 1, 0, 0));
+      expect(const TimeSlot(7, 9).endUtc(day), DateTime.utc(2026, 12, 1, 2, 0));
+    });
+
+    test('05.00 WIB jatuh di hari sebelumnya pada UTC, tetapi kembali ke hari yang sama di WIB', () {
+      final utc = wibToUtc(day, 5, 0);
+      expect(utc, DateTime.utc(2026, 11, 30, 22, 0));
+      expect(toWib(utc).day, 1);
+      expect(toWib(utc).hour, 5);
+    });
+  });
+
+  group('Schedule.blocks', () {
+    Schedule make(String status, TimeSlot slot, DateTime d) => Schedule(
+      id: 's1',
+      roomId: 'r1',
+      type: 'booking',
+      status: status,
+      startAt: Timestamp.fromDate(slot.startUtc(d)),
+      endAt: Timestamp.fromDate(slot.endUtc(d)),
+    );
+
+    test('jadwal terpakai memblokir slot yang bertabrakan', () {
+      final s = make('occupied', const TimeSlot(9, 11), day);
+      const other = TimeSlot(10, 12);
+      expect(s.blocks(other.startUtc(day), other.endUtc(day)), isTrue);
+    });
+
+    test('jadwal terpakai tidak memblokir slot berurutan', () {
+      final s = make('occupied', const TimeSlot(9, 11), day);
+      const other = TimeSlot(11, 13);
+      expect(s.blocks(other.startUtc(day), other.endUtc(day)), isFalse);
+    });
+
+    test('jadwal terpakai tidak memblokir tanggal berbeda', () {
+      final s = make('occupied', const TimeSlot(9, 11), day);
+      const other = TimeSlot(9, 11);
+      expect(s.blocks(other.startUtc(nextDay), other.endUtc(nextDay)), isFalse);
+    });
+
+    test('jadwal yang tidak berstatus occupied tidak memblokir', () {
+      final s = make('free', const TimeSlot(9, 11), day);
+      const other = TimeSlot(9, 11);
+      expect(s.blocks(other.startUtc(day), other.endUtc(day)), isFalse);
+    });
+  });
+
+  group('Status pengajuan', () {
+    test('label status', () {
+      expect(Booking.statusLabel('pending'), 'Menunggu');
+      expect(Booking.statusLabel('approved'), 'Disetujui');
+      expect(Booking.statusLabel('rejected'), 'Ditolak');
+      expect(Booking.statusLabel('cancelled'), 'Dibatalkan');
+    });
+  });
+}
