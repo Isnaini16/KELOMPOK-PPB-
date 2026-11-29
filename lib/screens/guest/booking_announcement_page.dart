@@ -69,7 +69,8 @@ class BookingAnnouncementTile extends StatelessWidget {
 /// Mengambil jadwal peminjaman yang sudah disetujui dan belum lewat,
 /// diurutkan dari yang terdekat. [builder] menerima daftar + peta nama ruangan.
 class _UpcomingBookings extends StatelessWidget {
-  final Widget Function(List<Schedule> items, Map<String, String> names) builder;
+  final Widget Function(List<Schedule> items, Map<String, String> names)
+  builder;
   const _UpcomingBookings({required this.builder});
 
   @override
@@ -78,16 +79,21 @@ class _UpcomingBookings extends StatelessWidget {
     builder: (context, rooms) => StreamBuilder<List<Schedule>>(
       stream: ScheduleService().watchAll(),
       builder: (context, snap) {
-        if (snap.hasError) return Text('Gagal membaca pengumuman: ${snap.error}');
-        if (!snap.hasData || !rooms.hasData) return const LinearProgressIndicator();
+        if (snap.hasError)
+          return Text('Gagal membaca pengumuman: ${snap.error}');
+        if (!snap.hasData || !rooms.hasData)
+          return const LinearProgressIndicator();
         final now = DateTime.now();
-        final items = snap.data!
-            .where((s) =>
-                s.type == 'booking' &&
-                s.status == 'occupied' &&
-                s.endAt.toDate().isAfter(now))
-            .toList()
-          ..sort((a, b) => a.startAt.compareTo(b.startAt));
+        final items =
+            snap.data!
+                .where(
+                  (s) =>
+                      s.type == 'booking' &&
+                      s.status == 'occupied' &&
+                      s.endAt.toDate().isAfter(now),
+                )
+                .toList()
+              ..sort((a, b) => a.startAt.compareTo(b.startAt));
         final names = {for (final r in rooms.data!) r.id: r.name};
         return builder(items, names);
       },

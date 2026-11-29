@@ -59,34 +59,50 @@ class RoomPhoto extends StatelessWidget {
   final Room room;
   final double height;
   const RoomPhoto({super.key, required this.room, this.height = 88});
+
+  Widget _placeholder() => Container(
+    color: const Color(0xFFE7DAF7),
+    child: const Icon(
+      Icons.meeting_room_rounded,
+      size: 46,
+      color: Palette.primary,
+    ),
+  );
+
+  // imageUrl boleh berupa:
+  //  - path aset, mis. "assets/rooms/aula.jpg" (foto disimpan di dalam proyek)
+  //  - link langsung ke gambar, mis. "https://.../aula.jpg"
+  Widget _image() {
+    final url = room.imageUrl.trim();
+    if (url.isEmpty) return _placeholder();
+    if (url.startsWith('assets/')) {
+      return Image.asset(
+        url,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => _placeholder(),
+      );
+    }
+    return Image.network(
+      url,
+      fit: BoxFit.cover,
+      // Di Chrome/web, ini mencegah foto gagal tampil karena aturan CORS.
+      webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
+      loadingBuilder: (context, child, progress) => progress == null
+          ? child
+          : Container(
+              color: const Color(0xFFE7DAF7),
+              child: const Center(
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+      errorBuilder: (_, __, ___) => _placeholder(),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => ClipRRect(
     borderRadius: BorderRadius.circular(12),
-    child: SizedBox(
-      height: height,
-      width: double.infinity,
-      child: room.imageUrl.isEmpty
-          ? Container(
-              color: const Color(0xFFE7DAF7),
-              child: const Icon(
-                Icons.meeting_room_rounded,
-                size: 46,
-                color: Palette.primary,
-              ),
-            )
-          : Image.network(
-              room.imageUrl,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Container(
-                color: const Color(0xFFE7DAF7),
-                child: const Icon(
-                  Icons.meeting_room_rounded,
-                  size: 46,
-                  color: Palette.primary,
-                ),
-              ),
-            ),
-    ),
+    child: SizedBox(height: height, width: double.infinity, child: _image()),
   );
 }
 
@@ -159,6 +175,10 @@ class StatusTag extends StatelessWidget {
       case 'rejected':
         fg = Palette.danger;
         bg = const Color(0xFFFBE2E7);
+        break;
+      case 'cancelled':
+        fg = Palette.softInk;
+        bg = const Color(0xFFEDEAF2);
         break;
       default:
         fg = Palette.warning;

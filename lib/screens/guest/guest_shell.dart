@@ -9,6 +9,8 @@ import '../../services/room_service.dart';
 import '../../services/schedule_service.dart';
 import '../../core/time_utils.dart';
 import '../auth/admin_gate.dart';
+import 'booking_announcement_page.dart';
+import 'booking_status_page.dart';
 import 'room_detail_page.dart';
 
 class GuestShell extends StatefulWidget {
@@ -178,6 +180,28 @@ class _GuestHome extends StatelessWidget {
           ),
         ],
       ),
+      const SizedBox(height: 12),
+      _Shortcut(
+        icon: Icons.fact_check_outlined,
+        label: 'Cek Status Pengajuan',
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const BookingStatusPage()),
+        ),
+      ),
+      Row(
+        children: [
+          const Expanded(child: PageSectionTitle('Pengumuman Peminjaman')),
+          TextButton(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const BookingAnnouncementPage()),
+            ),
+            child: const Text('Lihat semua'),
+          ),
+        ],
+      ),
+      const BookingAnnouncementPreview(),
       const PageSectionTitle('Ruangan Tersedia'),
       StreamBuilder<List<Room>>(
         stream: RoomService().watch(),
@@ -241,7 +265,7 @@ class _Shortcut extends StatelessWidget {
   );
 }
 
-class _GuestCatalog extends StatelessWidget {
+class _GuestCatalog extends StatefulWidget {
   final String query;
   final String category;
   final ValueChanged<String> onQuery;
@@ -256,7 +280,41 @@ class _GuestCatalog extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => Column(
+  State<_GuestCatalog> createState() => _GuestCatalogState();
+}
+
+class _GuestCatalogState extends State<_GuestCatalog> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.query,
+  );
+
+  // Jika pencarian dikirim dari Beranda, isi kolom cari ikut diperbarui
+  // (sebelumnya daftar terfilter tetapi kolom cari tampak kosong).
+  @override
+  void didUpdateWidget(covariant _GuestCatalog oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_controller.text != widget.query) {
+      _controller.value = TextEditingValue(
+        text: widget.query,
+        selection: TextSelection.collapsed(offset: widget.query.length),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final query = widget.query;
+    final category = widget.category;
+    final onQuery = widget.onQuery;
+    final onCategory = widget.onCategory;
+    final onRoom = widget.onRoom;
+    return Column(
     children: [
       const Padding(
         padding: EdgeInsets.fromLTRB(16, 8, 16, 6),
@@ -272,7 +330,7 @@ class _GuestCatalog extends StatelessWidget {
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: TextFormField(
-          initialValue: query,
+          controller: _controller,
           decoration: const InputDecoration(
             hintText: 'Cari nama ruangan',
             prefixIcon: Icon(Icons.search),
@@ -335,6 +393,7 @@ class _GuestCatalog extends StatelessWidget {
       ),
     ],
   );
+  }
 }
 
 class _GuestSchedule extends StatelessWidget {
@@ -347,7 +406,7 @@ class _GuestSchedule extends StatelessWidget {
     children: [
       const PageSectionTitle('Jadwal Ruangan'),
       const Text(
-        'Lihat waktu yang sudah dipakai tanpa melihat data pribadi peminjam.',
+        'Lihat waktu yang sudah dipakai beserta nama pemohonnya.',
         style: TextStyle(color: Palette.softInk, fontSize: 12),
       ),
       const SizedBox(height: 12),
@@ -399,8 +458,10 @@ class _GuestSchedule extends StatelessWidget {
                             color: Palette.primary,
                           ),
                           title: Text(map[s.roomId] ?? s.roomId),
+                          isThreeLine: s.applicantName.isNotEmpty,
                           subtitle: Text(
-                            '${two(toWib(s.startAt.toDate()).hour)}.00 – ${two(toWib(s.endAt.toDate()).hour)}.00 WIB',
+                            '${two(toWib(s.startAt.toDate()).hour)}.00 – ${two(toWib(s.endAt.toDate()).hour)}.00 WIB'
+                            '${s.applicantName.isNotEmpty ? '\nPemohon: ${s.applicantName}' : ''}',
                           ),
                           trailing: const Text(
                             'Terpakai',
