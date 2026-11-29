@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../core/app_theme.dart';
 import '../../core/time_utils.dart';
 import '../../models/room.dart';
+import '../../core/ui_widgets.dart';
+import 'booking_status_page.dart';
 
 class BookingSuccessPage extends StatelessWidget {
   final String bookingId;
@@ -33,12 +36,27 @@ class BookingSuccessPage extends StatelessWidget {
             const SizedBox(height: 10),
             const Text('Kode pengajuan (simpan):', style: TextStyle(color: Palette.softInk, fontSize: 11)),
             SelectableText(bookingId, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11)),
+            TextButton.icon(
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: bookingId));
+                if (context.mounted) showSnack(context, 'Kode pengajuan disalin.');
+              },
+              icon: const Icon(Icons.copy_rounded, size: 15),
+              label: const Text('Salin kode'),
+            ),
           ]),
         )),
         const SizedBox(height: 14),
         const Text('Status saat ini: MENUNGGU. Pengajuan belum otomatis disetujui.',
           style: TextStyle(color: Palette.warning, fontWeight: FontWeight.w700, fontSize: 11), textAlign: TextAlign.center),
         const SizedBox(height: 18),
+        SizedBox(width: double.infinity, child: FilledButton.icon(
+          onPressed: () => Navigator.push(context, MaterialPageRoute(
+            builder: (_) => BookingStatusPage(initialCode: bookingId))),
+          icon: const Icon(Icons.fact_check_outlined),
+          label: const Text('Cek Status Pengajuan'),
+        )),
+        const SizedBox(height: 10),
         SizedBox(width: double.infinity, child: OutlinedButton(
           onPressed: () => Navigator.of(context).popUntil((route) => route.isFirst),
           child: const Text('Kembali ke Beranda'),
