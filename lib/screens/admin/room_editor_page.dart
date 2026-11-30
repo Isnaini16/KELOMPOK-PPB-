@@ -98,7 +98,7 @@ class _RoomEditorPageState extends State<RoomEditorPage> {
                     'Lantai',
                     'Kapasitas',
                     'Fasilitas (pisahkan koma)',
-                    'URL Foto (opsional)',
+                    'Foto: link gambar atau assets/rooms/nama.jpg (opsional)',
                   ][i],
                   counterText: '',
                 ),
