@@ -10,7 +10,7 @@ import '../../models/room.dart';
 import '../../services/booking_service.dart';
 import '../../services/room_service.dart';
 import '../../services/schedule_service.dart';
-import '../../services/auth_service.dart';
+import 'admin_profile_page.dart';
 import 'booking_detail_page.dart';
 import 'room_editor_page.dart';
 
@@ -41,7 +41,7 @@ class _AdminShellState extends State<AdminShell> {
           _Dashboard(onNavigate: (n) => setState(() => tab = n)),
           const _BookingManager(),
           const _RoomManager(),
-          const _ProfilePanel(),
+          const AdminProfilePanel(),
         ],
       ),
     ),
@@ -119,6 +119,11 @@ class _Dashboard extends StatelessWidget {
                   title: 'Ditolak',
                   count: snap.data!.where((b) => b.status == 'rejected').length,
                   color: Palette.danger,
+                ),
+                _Counter(
+                  title: 'Dibatalkan',
+                  count: snap.data!.where((b) => b.status == 'cancelled').length,
+                  color: Palette.softInk,
                 ),
               ],
             );
@@ -236,7 +241,7 @@ class _BookingManagerState extends State<_BookingManager> {
         child: Wrap(
           spacing: 6,
           children: [
-            for (final s in ['pending', 'approved', 'rejected'])
+            for (final s in ['pending', 'approved', 'rejected', 'cancelled'])
               ChoiceChip(
                 label: Text(Booking.statusLabel(s)),
                 selected: status == s,
@@ -457,131 +462,6 @@ class _RoomManager extends StatelessWidget {
   }
 }
 
-class _ProfilePanel extends StatelessWidget {
-  const _ProfilePanel();
-  @override
-  Widget build(BuildContext context) {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return const Center(child: Text('Admin belum login.'));
-    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance
-          .collection('admins')
-          .doc(user.uid)
-          .snapshots(),
-      builder: (context, snap) {
-        final name = snap.data?.data()?['nama']?.toString() ?? 'Admin JPTK';
-        return ListView(
-          padding: const EdgeInsets.all(18),
-          children: [
-            const SizedBox(height: 20),
-            const CircleAvatar(
-              radius: 47,
-              backgroundColor: Color(0xFFE8D8FA),
-              child: Icon(
-                Icons.workspace_premium,
-                color: Palette.primary,
-                size: 55,
-              ),
-            ),
-            const SizedBox(height: 11),
-            Center(
-              child: Text(
-                name,
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 20,
-                ),
-              ),
-            ),
-            Center(
-              child: Text(
-                user.email ?? '',
-                style: const TextStyle(color: Palette.softInk, fontSize: 12),
-              ),
-            ),
-            const SizedBox(height: 23),
-            Card(
-              child: Column(
-                children: [
-                  ListTile(
-                    leading: const Icon(
-                      Icons.edit_outlined,
-                      color: Palette.primary,
-                    ),
-                    title: const Text('Ubah Profil'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => _rename(context, name),
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(
-                      Icons.lock_outline,
-                      color: Palette.primary,
-                    ),
-                    title: const Text('Ganti Password'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => _reset(context),
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.logout, color: Palette.danger),
-                    title: const Text(
-                      'Keluar',
-                      style: TextStyle(color: Palette.danger),
-                    ),
-                    onTap: () => AuthService().logout(),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Future<void> _rename(BuildContext context, String name) async {
-    final ctrl = TextEditingController(text: name);
-    final result = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Ubah Nama Admin'),
-        content: TextField(controller: ctrl, maxLength: 80),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, ctrl.text.trim()),
-            child: const Text('Simpan'),
-          ),
-        ],
-      ),
-    );
-    ctrl.dispose();
-    if (result == null || result.isEmpty) return;
-    try {
-      await AuthService().updateName(result);
-    } catch (e) {
-      if (context.mounted) showSnack(context, 'Gagal mengubah profil: $e');
-    }
-  }
-
-  Future<void> _reset(BuildContext context) async {
-    try {
-      await AuthService().resetPassword();
-      if (context.mounted)
-        showSnack(
-          context,
-          'Email pengaturan ulang kata sandi sudah diminta. Periksa inbox.',
-        );
-    } catch (e) {
-      if (context.mounted) showSnack(context, 'Gagal: $e');
-    }
-  }
-}
-
 class AdminBlockSchedulePage extends StatefulWidget {
   const AdminBlockSchedulePage({super.key});
   @override
@@ -708,6 +588,10 @@ class AdminReportPage extends StatelessWidget {
             _RowReport(
               'Ditolak',
               items.where((e) => e.status == 'rejected').length,
+            ),
+            _RowReport(
+              'Dibatalkan',
+              items.where((e) => e.status == 'cancelled').length,
             ),
             const SizedBox(height: 14),
             const Text(
